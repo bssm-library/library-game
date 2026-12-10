@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>도서관의 비밀</title>
+  <meta name="description" content="부산소프트웨어마이스터고 신입생을 위한 3D 도서관 탐험 게임" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=1210flat" />
+  <script type="importmap">
+    { "imports": { "three": "./three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- 시작 화면: ① 타이틀(크레딧) → ② 닉네임 → ③ 조작법 -->
+  <section id="start" class="screen">
+    <div class="card start-card" id="stepNick">
+      <p class="eyebrow">STEP 1</p>
+      <h2 class="step-title">게임 닉네임을 정해 주세요</h2>
+      <p class="muted step-sub">시간 순위에 이 이름으로 표시돼요.<br><b>실명·학번은 쓰지 마세요!</b></p>
+      <input id="nickInput" class="nick-input" maxlength="10" placeholder="예) 책벌레123" autocomplete="off" />
+      <p class="nick-count"><span id="nickCount">0</span>/10</p>
+      <button id="startBtn" class="btn primary" disabled>불러오는 중…</button>
+      <p id="loadError" class="error" hidden></p>
+      <!-- 버전 12/10 배포용 -->
+    </div>
+
+    <div class="card start-card" id="stepHow" hidden>
+      <p class="eyebrow">STEP 2</p>
+      <h2 class="step-title"><span id="howNick"></span>님, 준비됐나요?</h2>
+      <ul class="howto">
+        <li><b>이동</b> W A S D / 방향키 <span class="touch-only">· 왼쪽 아래 조이스틱</span></li>
+        <li><b>둘러보기</b> 화면을 드래그</li>
+        <li><b>🏆 순위</b> 점수 높고 빠를수록 UP!</li>
+        <li><b>말 걸기·조사</b> Enter / 스페이스 <span class="touch-only">· 화면의 버튼</span></li>
+      </ul>
+      <p class="goal">🔑 미션 6개를 해결하고 열쇠를 모아 <b>비밀의 방</b>을 열어 보세요! <span class="muted">(약 3~5분)</span></p>
+      <button id="playBtn" class="btn primary">게임 시작</button>
+      <button id="nickBack" class="btn ghost">닉네임 바꾸기</button>
+    </div>
+  </section>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div class="keys" id="keys" aria-label="열쇠"></div>
+      <div class="timer" title="스톱워치 (시간 순위 기록)">⏱ <b id="timer">00:00</b></div>
+      <button id="muteBtn" class="icon-btn" title="소리 켜기/끄기">🔊</button>
+    </div>
+    <div class="missions" id="missions">
+      <button class="missions-head" id="missionsToggle">미션 <span id="missionCount">0/6</span></button>
+      <ol id="missionList"></ol>
+    </div>
+    <canvas id="minimap" width="170" height="340" aria-label="미니맵"></canvas>
+    <div id="crosshair"></div>
+  </div>
+
+  <button id="prompt" hidden></button>
+
+  <!-- 대화창 -->
+  <div id="dialog" hidden>
+    <div class="dialog-box">
+      <div class="speaker" id="dlgSpeaker"></div>
+      <div class="text" id="dlgText"></div>
+      <div class="feedback" id="dlgFeedback" hidden></div>
+      <div class="choices" id="dlgChoices"></div>
+      <div class="next" id="dlgNext" hidden>다음 ▶</div>
+    </div>
+  </div>
+
+  <!-- 비밀의 방 패널 -->
+  <div id="panel" class="screen dim" hidden>
+    <div class="card panel-card">
+      <button class="close" id="panelClose" aria-label="닫기">✕</button>
+      <h2 id="panelTitle"></h2>
+      <div id="panelBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+
+  <!-- 결과 인증 화면 -->
+  <section id="result" class="screen" hidden>
+    <div class="card result-card">
+      <p class="eyebrow">결과 인증</p>
+      <h1 id="resTitle">미션 완료!</h1>
+      <div class="stats">
+        <div><span>점수</span><b id="resScore">-</b></div>
+        <div><span>걸린 시간</span><b id="resTime">-</b></div>
+        <div><span>오답</span><b id="resMistakes">-</b></div>
+      </div>
+      <div class="rank">
+        <p class="rank-title">🏆 순위 <span>(점수 높은 순 → 같으면 빠른 순 · 이 기기 기록)</span></p>
+        <ol id="rankList"></ol>
+        <p class="rank-msg" id="rankMsg"></p>
+      </div>
+      <p class="code-label">완료 코드 <span class="muted">(점수·시간 확인용)</span></p>
+      <div class="code-row">
+        <code id="resCode">-</code>
+        <button id="copyBtn" class="btn small">복사</button>
+      </div>
+      <p class="privacy" id="resPrivacy"></p>
+      <a id="formBtn" class="btn primary" target="_blank" rel="noopener">구글폼에서 결과 제출하기</a>
+      <button id="againBtn" class="btn ghost">처음부터 다시하기</button>
+    </div>
+  </section>
+
+  <!-- 터치 조이스틱 -->
+  <div id="joy" class="touch-only" hidden><div id="joyKnob"></div></div>
+
+  <script type="module" src="main.js?v=1210flat"></script>
+  <script>
+    // 파일을 더블클릭(file://)으로 열면 브라우저 보안 때문에 게임 코드를 불러올 수 없어요. 안내를 띄웁니다.
+    if (location.protocol === 'file:') {
+      var b = document.getElementById('startBtn'), e = document.getElementById('loadError');
+      b.textContent = '서버로 열어야 해요';
+      e.hidden = false;
+      e.innerHTML = '파일을 더블클릭해서 열면 실행되지 않아요.<br>터미널에 아래 한 줄을 붙여넣고 엔터:<br><code style="display:block;margin:8px 0;padding:8px;background:#fff;border-radius:8px;color:#2c2a26;font-size:12px;word-break:break-all;user-select:all">lsof -ti:8000 | xargs kill 2>/dev/null; cd "$(ls -td ~/Downloads/library-game*/ | head -1)" && python3 -m http.server 8000</code>그다음 크롬에서 <b>http://localhost:8000</b> 접속';
+    }
+  </script>
+</body>
+</html>
