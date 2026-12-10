@@ -509,6 +509,45 @@ function longTable(cx, cz, len, alongX, perSide, chairSides = [-1, 1]) {
 }
 for (const [py0, py1] of [[978, 1035], [1082, 1138], [1186, 1242]]) { const r = rectBox(15, py0, 115, py1); longTable(r.x + 0.15, r.z, r.w - 0.3, true, 2); }
 for (const [py0, py1] of [[888, 1028], [1060, 1198]]) { const r = rectBox(640, py0, 697, py1); longTable(r.x, r.z, r.d, false, 3); }
+// 필사 코너: 오른쪽 창가 아래 책상의 위쪽 끝 (펼친 필사 노트 + 펜 + 독서대에 펼친 책 + 작은 안내판)
+const TRANSCRIBE = (() => { const r = rectBox(640, 1060, 697, 1198); return { x: r.x, z: r.z - r.d / 2 + 0.8 }; })();
+{
+  const { x, z } = TRANSCRIBE, top = 0.79;
+  const note = canvasTex(256, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#d9d2c3'; ctx.fillRect(w / 2 - 2, 0, 4, h);
+    ctx.strokeStyle = '#b9cbe0'; ctx.lineWidth = 2; for (let y = 22; y < h; y += 16) { ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(w - 8, y); ctx.stroke(); }
+    ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; for (let y = 22; y < 110; y += 16) { ctx.beginPath(); ctx.moveTo(14, y - 3); for (let xx = 14; xx < (y < 90 ? 112 : 70); xx += 6) ctx.lineTo(xx, y - 3 - ((xx / 6) % 2) * 4); ctx.stroke(); }
+  });
+  const nb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.012, 0.3), [mat('#f6f1e6'), mat('#f6f1e6'), new THREE.MeshStandardMaterial({ map: note, roughness: 0.9 }), mat('#f6f1e6'), mat('#f6f1e6'), mat('#f6f1e6')]);
+  nb.position.set(x - 0.42, top + 0.006, z + 0.12); nb.rotation.y = Math.PI / 2 + 0.08; nb.receiveShadow = true; scene.add(nb);
+  const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.15, 8), mat('#2c4a8a')); pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.5; pen.position.set(x - 0.3, top + 0.01, z + 0.36); scene.add(pen);
+  // 독서대 + 펼친 책
+  const stand = new THREE.Group(); stand.position.set(x - 0.2, top, z - 0.14); stand.rotation.y = -Math.PI / 2; scene.add(stand); // 필사하는 사람(왼쪽 의자) 쪽을 보게
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.24), mat(BIRCH)); back.rotation.x = 1.05; back.position.set(0, 0.1, 0); stand.add(back);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.03), mat(BIRCH)); lip.position.set(0, 0.02, 0.06); stand.add(lip);
+  const page = canvasTex(256, 180, (ctx, w, h) => { ctx.fillStyle = '#fffaf0'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#cfc6b4'; ctx.fillRect(w / 2 - 1, 0, 2, h); ctx.fillStyle = '#8a8478'; for (let y = 18; y < h - 10; y += 11) { ctx.fillRect(14, y, 98, 3); ctx.fillRect(w / 2 + 14, y, 98, 3); } });
+  const book = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.21), [mat('#7a3b3b'), mat('#7a3b3b'), new THREE.MeshStandardMaterial({ map: page }), mat('#7a3b3b'), mat('#7a3b3b'), mat('#7a3b3b')]);
+  book.rotation.x = 1.05; book.position.set(0, 0.115, 0.012); stand.add(book);
+  // 필사 책 3권: 작은 북엔드 사이에 세워 둠 (책등에 '필사')
+  const rack = new THREE.Group(); rack.position.set(x + 0.3, top, z + 0.05); scene.add(rack);
+  for (const dz of [-0.17, 0.17]) { const be = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.015), mat(BIRCH_DARK)); be.position.set(0, 0.09, dz); rack.add(be); }
+  [['#3f6f9e', '필사 노트 ①'], ['#c2574a', '필사 노트 ②'], ['#4f8a5b', '필사 노트 ③']].forEach(([c, t], i) => {
+    const spine = canvasTex(64, 256, (ctx, w, h) => { ctx.fillStyle = c; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#fff'; ctx.fillRect(6, 20, w - 12, 3); ctx.fillRect(6, h - 24, w - 12, 3);
+      ctx.font = `bold 30px ${FONT_BODY}`; ctx.textAlign = 'center'; ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(Math.PI / 2); ctx.fillText(t, 0, 10); ctx.restore(); });
+    const cm = mat(c), bk = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2 + i * 0.012, 0.045), [cm, new THREE.MeshStandardMaterial({ map: spine }), cm, cm, cm, cm]);
+    bk.position.set(0, 0.1 + i * 0.006, -0.1 + i * 0.1); bk.castShadow = true; rack.add(bk); // 책등(-x 쪽 면)이 필사 자리 쪽을 봄
+  });
+  // 책상 위 삼각 표지판: '필사하는 곳' (양쪽에서 보이게)
+  const signTex = canvasTex(384, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = '#2f7d5b'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#2c2a26'; ctx.font = `bold 58px ${FONT_HEAD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✍ 필사하는 곳', w / 2, h / 2 + 4); });
+  const tent = new THREE.Group(); tent.position.set(x, top + 0.005, z - 0.62); scene.add(tent);
+  for (const sd of [-1, 1]) {
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.19), new THREE.MeshStandardMaterial({ map: signTex, side: THREE.FrontSide }));
+    pl.position.set(sd * 0.045, 0.092, 0); pl.rotation.set(0, sd * Math.PI / 2, -sd * 0.0); pl.rotation.order = 'YXZ'; pl.rotation.x = -0.45; tent.add(pl);
+    const bk = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.19), mat('#e8e2d4')); bk.position.copy(pl.position); bk.rotation.copy(pl.rotation); bk.rotation.y += Math.PI; tent.add(bk);
+  }
+}
 
 // 위쪽 공간: 둥근 테이블 2개, 사물함, 청소도구함, 자동문(오른쪽 벽), 소파, 왼쪽 벽 수납장
 function roundTable(x, z, r = 1.2) {
@@ -1097,6 +1136,7 @@ addI({ x: BOARDGAME_POS.x, z: BOARDGAME_POS.z, radius: 2.0, label: () => '보드
   };
   body.append(ol, btn);
 }) });
+addI({ x: TRANSCRIBE.x, z: TRANSCRIBE.z, radius: 1.8, label: () => '필사 코너 살펴보기', marker: () => false, run: () => conversation(async () => { const t = DATA.transcribe || { name: '필사 코너', lines: ['좋아하는 문장을 노트에 따라 써 보는 곳이에요.'] }; for (const l of t.lines) await say(t.name, l); }) });
 addI({ x: PC.x, z: PC.z, radius: 2.2, label: () => '도서검색 PC로 책 검색하기', marker: () => !state.callnoStarted && !done('callno'), run: usePC, markerObj: { pos: new THREE.Vector3(PC.x, 2.3, PC.z) } });
 shelfSpots.forEach((s) => addI({ rect: s.collider, radius: 1.6, label: () => `${s.code} ${s.name} 서가 살펴보기`, marker: () => false, run: () => checkShelf(s) }));
 breakers.forEach((b) => addI({ x: b.npc.x, z: b.npc.z, radius: 2.4, npc: b.npc, enabled: () => !b.npc.leaving && !b.npc.seated, label: () => (state.rulesDone.has(b.data.id) ? `${b.data.name}` : `${b.data.name}에게 말 걸기`), marker: () => !state.rulesDone.has(b.data.id), run: () => talkBreaker(b) }));
