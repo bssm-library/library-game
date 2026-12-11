@@ -732,8 +732,65 @@ const BLUE = '#7f9cc6', SKY = '#bfe6f5', BEIGE = '#ece0bf';
   scene.add(g); addCollider(XC(-4.6), ZC(18.6), 0.8, 0.5);
 }
 
+// 대출대 옆 노란 기둥 (사진처럼: 기둥 아래 소화기, 기둥과 유리벽 사이에 흰 자갈 위 화병, 기둥 앞에 소원나무)
+const DESK_PILLAR = { x: -1.05, z: ROOM.maxZ - 1.25, w: 0.9 };
+{
+  const { x, z, w } = DESK_PILLAR;
+  box(w, ROOM.h, w, x, ROOM.h / 2, z, WALL, { collide: true });
+  box(w + 0.02, 0.1, w + 0.02, x, 0.05, z, '#55585c', { shadow: false });
+  // 소화기 (빨간 몸통 + 받침대)
+  const fx = x - w / 2 - 0.16, fz = z + 0.22;
+  box(0.24, 0.1, 0.2, fx, 0.05, fz, '#c62828');
+  const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 16), mat('#d32f2f')); ex.position.set(fx, 0.31, fz); ex.castShadow = true; scene.add(ex);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.12), mat('#f2c94c')); lab.position.set(fx - 0.076, 0.32, fz); lab.rotation.y = -Math.PI / 2; scene.add(lab);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.07, 10), mat('#333')); head.position.set(fx, 0.555, fz); scene.add(head);
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(fx, 0.56, fz), new THREE.Vector3(fx + 0.06, 0.5, fz - 0.08), new THREE.Vector3(fx + 0.05, 0.3, fz - 0.09)]), 12, 0.012, 6), mat('#222')); scene.add(hose);
+  // 흰 자갈 접시 위 줄무늬 화병 + 마른 가지
+  const vx = x - 0.05, vz = z + w / 2 + 0.38;
+  const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 24), new THREE.MeshStandardMaterial({ color: '#dfe6ea', transparent: true, opacity: 0.6 })); tray.position.set(vx, 0.025, vz); scene.add(tray);
+  for (let k = 0; k < 22; k++) { const a = k * 2.4, r = 0.05 + (k % 5) * 0.045; const st = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), mat('#f7f7f5')); st.scale.y = 0.6; st.position.set(vx + Math.cos(a) * r, 0.06, vz + Math.sin(a) * r); scene.add(st); }
+  const vasePts = [[0.001, 0], [0.11, 0.02], [0.14, 0.18], [0.12, 0.38], [0.05, 0.55], [0.04, 0.62], [0.055, 0.66]].map(([r, y]) => new THREE.Vector2(r, y));
+  const stripes = canvasTex(64, 256, (ctx, w, h) => { ctx.fillStyle = '#2a2420'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#8a6a4a'; for (let y = 0; y < h; y += 10) ctx.fillRect(0, y, w, 3); });
+  const vase = new THREE.Mesh(new THREE.LatheGeometry(vasePts, 24), new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.8 })); vase.position.set(vx, 0.05, vz); vase.castShadow = true; scene.add(vase);
+  for (const [a, l] of [[0.3, 0.9], [-0.5, 0.8], [1.2, 0.7], [-1.4, 0.85]]) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, l, 5), mat('#7a5a40')); br.position.set(vx + Math.sin(a) * l * 0.3, 0.7 + l * 0.45, vz + Math.cos(a) * l * 0.15); br.rotation.set(Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.5); scene.add(br); }
+  addCollider(vx, vz, 0.6, 0.6); addCollider(fx, fz, 0.26, 0.24);
+}
+
+// 쓰레기통: 입구로 들어오면 바로 왼쪽 (일반 쓰레기통 + 3단 분리수거함)
+{
+  const TX = ENTRY.x0 - 0.24, TZ = ROOM.maxZ - 0.24;     // 일반 쓰레기통: 기둥과 자동문 사이, 앞 유리벽에 붙여서
+  const grey = mat('#c8cac7'), dark = mat('#9a9d9f'), bag = mat('#f4f4f2');
+  // 일반 쓰레기통 (아래가 살짝 좁은 몸통 + 넓은 뚜껑 + 여닫이 덮개)
+  const bodyG = new THREE.CylinderGeometry(0.25, 0.22, 0.62, 4, 1); bodyG.rotateY(Math.PI / 4);
+  const body = new THREE.Mesh(bodyG, grey); body.scale.set(1, 1, 0.82); body.position.set(TX, 0.31, TZ); body.castShadow = true; scene.add(body);
+  box(0.4, 0.015, 0.33, TX, 0.625, TZ, '#f4f4f2', { shadow: false }); // 봉투 끝
+  box(0.4, 0.06, 0.34, TX, 0.66, TZ, '#c3c5c2');
+  box(0.3, 0.16, 0.26, TX, 0.77, TZ, '#c3c5c2');
+  const flap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.012), dark); flap.position.set(TX, 0.77, TZ - 0.135); scene.add(flap);
+  addCollider(TX, TZ, 0.42, 0.36);
+  // 3단 분리수거함 (기둥 앞): 위에서부터 캔·유리병 / 플라스틱 / '종이컵X 일반쓰레기'
+  const RX = ENTRY.x0 - 0.78, RZ = ROOM.maxZ - 0.62;
+  const labels = [
+    (ctx, w, h) => { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.fillStyle = '#fff'; ctx.font = `bold 14px ${FONT_BODY}`; ctx.textAlign = 'center';
+      for (const [cx, t] of [[w * 0.3, '캔류'], [w * 0.7, '유리병']]) { ctx.strokeRect(cx - 34, 10, 68, 50); ctx.beginPath(); ctx.arc(cx - 6, 34, 9, 0, 7); ctx.moveTo(cx + 6, 22); ctx.lineTo(cx + 14, 50); ctx.stroke(); ctx.fillText(t, cx + 14, 74); } },
+    (ctx, w, h) => { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.fillStyle = '#fff'; ctx.font = `bold 14px ${FONT_BODY}`; ctx.textAlign = 'center';
+      ctx.strokeRect(w / 2 - 40, 10, 80, 50); ctx.beginPath(); ctx.moveTo(w / 2 - 20, 50); ctx.lineTo(w / 2 + 10, 20); ctx.lineTo(w / 2 + 22, 30); ctx.lineTo(w / 2 - 8, 56); ctx.closePath(); ctx.stroke(); ctx.fillText('플라스틱', w / 2 + 20, 74); },
+    (ctx, w, h) => { ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(-0.06); ctx.fillStyle = '#ffe14d'; ctx.fillRect(-70, -32, 140, 64); ctx.fillStyle = '#222'; ctx.font = `bold 20px ${FONT_BODY}`; ctx.textAlign = 'center'; ctx.fillText('종이컵X', 0, -6); ctx.fillText('일반쓰레기', 0, 20); ctx.restore(); },
+  ];
+  labels.forEach((draw, k) => {
+    const y0 = 0.62 - k * 0.3;                         // 위 칸부터 아래로
+    box(0.42, 0.27, 0.36, RX, y0 + 0.135, RZ, '#d5d7d4');
+    box(0.43, 0.015, 0.37, RX, y0 + 0.24, RZ, '#f4f4f2', { shadow: false }); // 봉투 끝
+    const tex = canvasTex(200, 84, (ctx, w, h) => { ctx.fillStyle = '#8e9193'; ctx.fillRect(0, 0, w, h); draw(ctx, w, h); });
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.02), [dark, dark, dark, dark, dark, new THREE.MeshStandardMaterial({ map: tex })]);
+    lid.position.set(RX, y0 + 0.2, RZ - 0.18); lid.rotation.x = -0.35; lid.castShadow = true; scene.add(lid); // 앞으로 기울어진 투입구 덮개 (방 쪽 = -z)
+  });
+  box(0.44, 0.03, 0.38, RX, 0.92, RZ, '#9a9d9f');
+  addCollider(RX, RZ, 0.46, 0.4);
+}
+
 // 대출·반납 (선생님 자리) ─ 아래쪽 가운데
-const DESKR = rectBox(401, 1310, 606, 1362); DESKR.z -= 1.6; // 사진처럼 유리벽에서 조금 떨어지게 앞으로 당김
+const DESKR = rectBox(401, 1310, 606, 1362); DESKR.z -= 0.8; // 대출대 구역: 유리벽 쪽으로 (뒤로) 배치
 const DESK = { x: DESKR.x, z: DESKR.z };
 // 사진처럼: 세이지색 앞판 책상(메모지 하트·트리 가랜드) + 왼쪽(화면 기준) 키보드 보조테이블·흰 병풍, 오른쪽 검은 책 진열대 2개
 {
@@ -855,7 +912,6 @@ const DESK = { x: DESKR.x, z: DESKR.z };
   const dp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.52), new THREE.MeshStandardMaterial({ map: dateTex })); dp.position.set(PX0 - PW / 2 - 0.8, 1.7, ROOM.maxZ - 0.06); dp.rotation.y = Math.PI; scene.add(dp);
   addCollider(DESKR.x, (DESKR.z + 0.2 + ROOM.maxZ) / 2, DESKR.w + 0.6, ROOM.maxZ - DESKR.z - 0.2); // 데스크 뒤(선생님 자리) 막기
   // 입구 쪽에서 선생님 자리가 들여다보이지 않게: 진열대 옆에서 앞 유리벽까지 벽
-  { const wx = PX0 - PW / 2 - 1.62, z0 = FZ + 0.4, z1 = FZ + 2.2; /* 선생님 자리 옆만 가리는 짧은 벽 */ box(0.15, ROOM.h, z1 - z0, wx, ROOM.h / 2, (z0 + z1) / 2, WALL, { collide: true }); }
 }
 { const r = rectBox(689, 1295, 753, 1395); lockerUnit(ROOM.maxX - 0.22, r.z - 0.2, 1.8, -Math.PI / 2, { cols: 2, rows: 1, h: 1.2, d: 0.45, label: '사물함' }); }
 
@@ -1065,7 +1121,7 @@ for (let i = 0; i < 22; i++) {
   b.position.set(SECRET.minX + 0.4 + i * 0.5, 3.5 - Math.sin((i / 21) * Math.PI) * 0.5, SECRET.minZ + 0.05); scene.add(b); fairy.push(b);
 }
 // 하트 소원나무 = 선배들의 메시지
-const MSGWALL = { x: ENTRY.x1 + 0.9, z: ROOM.maxZ - 1.1 }; // 선배들의 소원나무: 입구 자동문으로 들어오면 바로 오른쪽
+const MSGWALL = { x: DESK_PILLAR.x - DESK_PILLAR.w / 2 - 0.8, z: DESK_PILLAR.z + 0.05 }; // 선배들의 소원나무: 입구로 들어와 오른쪽, 노란 기둥 앞 (사진처럼)
 {
   const trunkMat = mat('#6b4a32');
   const g = new THREE.Group(); g.position.set(MSGWALL.x, 0, MSGWALL.z); scene.add(g);
