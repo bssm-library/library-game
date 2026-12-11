@@ -735,15 +735,126 @@ const BLUE = '#7f9cc6', SKY = '#bfe6f5', BEIGE = '#ece0bf';
 // 대출·반납 (선생님 자리) ─ 아래쪽 가운데
 const DESKR = rectBox(401, 1310, 606, 1362); DESKR.z -= 1.6; // 사진처럼 유리벽에서 조금 떨어지게 앞으로 당김
 const DESK = { x: DESKR.x, z: DESKR.z };
-box(DESKR.w, 1.0, 0.8, DESKR.x, 0.5, DESKR.z - 0.2, BIRCH, { collide: true });
-box(DESKR.w + 0.2, 0.05, 0.95, DESKR.x, 1.03, DESKR.z - 0.2, '#f3efe6');
-addCollider(DESKR.x, (DESKR.z + 0.2 + ROOM.maxZ) / 2, DESKR.w + 0.6, ROOM.maxZ - DESKR.z - 0.2); // 데스크 뒤(선생님 자리) 막기
-for (const dx of [-2, 1.4]) { box(0.75, 0.48, 0.05, DESKR.x + dx, 1.33, DESKR.z - 0.05, '#2a2a2a'); box(0.25, 0.08, 0.2, DESKR.x + dx, 1.08, DESKR.z - 0.05, '#444', { shadow: false }); }
-plane(2.0, 0.4, canvasTex(512, 102, (ctx, w, h) => {
-  ctx.fillStyle = '#2f7d5b'; roundRect(ctx, 0, 0, w, h, 18); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = `58px ${FONT_HEAD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('대출 · 반납', w / 2, h / 2 + 3);
-}), DESKR.x, 0.6, DESKR.z - 0.61, Math.PI);
+// 사진처럼: 세이지색 앞판 책상(메모지 하트·트리 가랜드) + 왼쪽(화면 기준) 키보드 보조테이블·흰 병풍, 오른쪽 검은 책 진열대 2개
+{
+  const X0 = DESKR.x, FZ = DESKR.z - 0.6;            // FZ = 앞판 앞면 z (방문자는 -z 쪽에서 봄, 화면 왼쪽 = +x)
+  const PW = 2.6, PX0 = X0 - 0.3, PH = 1.22;         // 앞판 폭·중심·높이
+  // 책상 상판(뒤쪽) + 다리
+  box(PW, 0.04, 0.8, PX0, 0.75, FZ + 0.45, '#f1efe9');
+  for (const dx of [-PW / 2 + 0.05, PW / 2 - 0.05]) box(0.05, 0.74, 0.7, PX0 + dx, 0.37, FZ + 0.45, '#e9e9e6', { shadow: false });
+  // 앞판: 흰 테두리 + 세이지색 패널
+  box(PW, PH, 0.05, PX0, PH / 2, FZ + 0.03, '#ffffff');
+  box(PW - 0.08, PH - 0.32, 0.06, PX0, PH - 0.5, FZ + 0.02, '#b7c4b3');
+  box(PW + 0.02, 0.03, 0.08, PX0, PH + 0.01, FZ + 0.03, '#ffffff');
+  addCollider(PX0, FZ + 0.4, PW + 0.1, 0.9);
+  // 메모지 하트 (알록달록한 포스트잇)
+  const heart = canvasTex(256, 240, (ctx, w, h) => {
+    const cols = ['#fde68a', '#bfdbfe', '#fbcfe8', '#bbf7d0', '#fed7aa', '#ddd6fe', '#a5f3fc'];
+    const rows = [[1, 2, 4, 5], [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [2, 3, 4], [3]];
+    rows.forEach((r, y) => r.forEach((x) => { ctx.fillStyle = cols[(x * 3 + y * 5) % cols.length]; ctx.fillRect(14 + x * 33, 10 + y * 37, 29, 32); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(18 + x * 33, 18 + y * 37, 18, 2); ctx.fillRect(18 + x * 33, 24 + y * 37, 14, 2); }));
+  });
+  const hm = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.58), new THREE.MeshStandardMaterial({ map: heart, transparent: true }));
+  hm.position.set(PX0 + 0.25, 0.68, FZ - 0.015); hm.rotation.y = Math.PI; scene.add(hm);
+  // 트리 가랜드: 앞판 위쪽에 늘어진 줄 + 작은 초록 트리
+  const gpts = []; for (let k = 0; k <= 16; k++) { const t = k / 16; gpts.push(new THREE.Vector3(PX0 + PW / 2 - 0.15 - t * (PW - 0.3), 1.12 - Math.sin(t * Math.PI * 3) ** 2 * 0.08, FZ - 0.02)); }
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gpts), 60, 0.004, 4), mat('#f5f5f0')));
+  for (let k = 1; k < 16; k += 2) { const tr = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 6), mat('#3f8f4f')); tr.position.copy(gpts[k]); tr.position.y -= 0.045; scene.add(tr); }
+  // 모니터: 방문자 쪽을 보는 큰 모니터(대출 화면) + 뒤를 보이는 모니터
+  const scr = canvasTex(256, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#f4f6fb'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#3b6fd1'; ctx.fillRect(0, 0, w, 16);
+    ctx.fillStyle = '#c9d6ef'; for (let k = 0; k < 4; k++) ctx.fillRect(12 + k * 60, 28, 50, 30);
+    ctx.fillStyle = '#5b8def'; ctx.fillRect(16, 100, 14, 40); ctx.fillRect(36, 85, 14, 55); ctx.fillRect(56, 110, 14, 30);
+    for (const [cx, c] of [[130, '#22b8a0'], [195, '#f59f3a']]) { ctx.strokeStyle = c; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(cx, 115, 24, 0.3, Math.PI * 1.7); ctx.stroke(); }
+  });
+  box(0.66, 0.42, 0.04, PX0 + 0.75, 1.36, FZ + 0.42, '#1f1f1f');
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.36), new THREE.MeshStandardMaterial({ map: scr, emissive: '#ffffff', emissiveIntensity: 0.25, emissiveMap: scr }));
+  sm.position.set(PX0 + 0.75, 1.36, FZ + 0.395); sm.rotation.y = Math.PI; scene.add(sm);
+  box(0.06, 0.4, 0.06, PX0 + 0.75, 0.97, FZ + 0.46, '#2a2a2a', { shadow: false });
+  box(0.62, 0.38, 0.05, PX0 - 1.0, 1.2, FZ + 0.5, '#262626'); box(0.06, 0.25, 0.06, PX0 - 1.0, 0.9, FZ + 0.55, '#2a2a2a', { shadow: false });
+  // 앞판 위: 나무 명패
+  const plate = canvasTex(256, 128, (ctx, w, h) => { ctx.fillStyle = '#c8955c'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, w - 8, h - 8); ctx.fillStyle = '#3b2412'; ctx.font = `bold 52px ${FONT_HEAD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('사서교사', w / 2, h / 2 + 2); });
+  const pl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.05), [mat('#c8955c'), mat('#c8955c'), mat('#c8955c'), mat('#c8955c'), mat('#c8955c'), new THREE.MeshStandardMaterial({ map: plate })]);
+  pl.position.set(PX0 - 0.75, PH + 0.09, FZ + 0.05); scene.add(pl);
+  // 키보드·스피커가 놓인 보조 테이블 (검은 받침)
+  const SX = PX0 + PW / 2 + 0.38, SZ = FZ - 0.12;
+  { // 사진처럼: 검은 기둥 + 넓적한 받침의 작은 테이블, 위에 키보드·마우스·마샬 스피커·바코드 스캐너·책갈피 나눔 상자·두꺼운 책
+    const T = 0.88, rr = (w, d, r) => { const sh = new THREE.Shape(), x = -w / 2, y = -d / 2; sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r); sh.lineTo(x + w, y + d - r); sh.quadraticCurveTo(x + w, y + d, x + w - r, y + d); sh.lineTo(x + r, y + d); sh.quadraticCurveTo(x, y + d, x, y + d - r); sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y); return sh; };
+    const slab = (w, d, r, h, c) => { const g = new THREE.ExtrudeGeometry(rr(w, d, r), { depth: h, bevelEnabled: false }); g.rotateX(Math.PI / 2); const m = new THREE.Mesh(g, mat(c)); m.castShadow = true; m.receiveShadow = true; return m; };
+    const top = slab(0.66, 0.36, 0.06, 0.03, '#e8d6b4'); top.position.set(SX, T, SZ); scene.add(top);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, T - 0.02, 16), mat('#1b1b1b')); pole.position.set(SX + 0.16, (T - 0.02) / 2, SZ + 0.1); scene.add(pole);
+    const base = slab(0.42, 0.26, 0.08, 0.02, '#1b1b1b'); base.position.set(SX + 0.06, 0.02, SZ - 0.02); scene.add(base);
+    // 키보드(자판 무늬) + 마우스
+    const keys = canvasTex(256, 80, (ctx, w, h) => { ctx.fillStyle = '#2b2b2d'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#4a4a4e'; for (let r = 0; r < 5; r++) for (let c = 0; c < 18; c++) { if (c > 14 && r === 0) continue; ctx.fillRect(4 + c * 14 + (r === 4 && c > 4 && c < 11 ? 0 : 0), 5 + r * 15, 11, 11); } ctx.fillRect(60, 65, 90, 11); });
+    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.016, 0.13), [mat('#2b2b2d'), mat('#2b2b2d'), new THREE.MeshStandardMaterial({ map: keys, roughness: 0.7 }), mat('#2b2b2d'), mat('#2b2b2d'), mat('#2b2b2d')]);
+    kb.position.set(SX + 0.04, T + 0.008, SZ - 0.07); kb.rotation.y = Math.PI; scene.add(kb);
+    const mouse = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#2f2f33')); mouse.scale.set(1, 0.45, 1.5); mouse.position.set(SX - 0.24, T + 0.012, SZ - 0.06); scene.add(mouse);
+    // 마샬 스피커: 검은 몸통 + 크림색 그릴 + 금색 로고, 위에 금색 다이얼
+    const grill = canvasTex(256, 140, (ctx, w, h) => { ctx.fillStyle = '#d8ccb2'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = 'rgba(90,80,60,.35)'; for (let y = 0; y < h; y += 4) for (let x = (y / 4) % 2 * 2; x < w; x += 4) ctx.fillRect(x, y, 2, 2);
+      ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 10; ctx.strokeRect(0, 0, w, h); ctx.fillStyle = '#b8903a'; ctx.font = `italic bold 46px Georgia, serif`; ctx.textAlign = 'center'; ctx.fillText('Marshall', w / 2, h / 2 + 14); });
+    const blk = mat('#1f1c1a'), spk = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.15), [blk, blk, blk, blk, new THREE.MeshStandardMaterial({ map: grill }), blk]);
+    spk.position.set(SX + 0.02, T + 0.115, SZ + 0.08); spk.rotation.y = Math.PI; scene.add(spk);
+    for (let k = 0; k < 4; k++) { const kn = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 10), mat('#c9a24a')); kn.position.set(SX - 0.1 + k * 0.04, T + 0.221, SZ + 0.04); scene.add(kn); }
+    // 두꺼운 책 (스피커 옆)
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.26), [mat('#f4f0e6'), mat('#f4f0e6'), mat('#20242c'), mat('#20242c'), mat('#f4f0e6'), mat('#f4f0e6')]); bk.position.set(SX - 0.27, T + 0.045, SZ + 0.1); scene.add(bk);
+    // 바코드 스캐너 (흰 받침 + 둥근 고리 머리, 빨간 창)
+    const scBase = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.05, 16), mat('#f4f4f2')); scBase.position.set(SX + 0.12, T + 0.24, SZ + 0.06); scene.add(scBase);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.016, 10, 20), mat('#f7f7f5')); ring.position.set(SX + 0.12, T + 0.31, SZ + 0.06); scene.add(ring);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.022, 14), mat('#c0392b')); lens.position.set(SX + 0.12, T + 0.31, SZ + 0.055); lens.rotation.y = Math.PI; scene.add(lens);
+    // 책갈피 무료나눔: 주황 아크릴 상자 + 알록달록 책갈피
+    const lab = canvasTex(160, 48, (ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#222'; ctx.font = `bold 22px ${FONT_BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('책갈피 무료나눔', w / 2, h / 2 + 1); });
+    const orange = new THREE.MeshStandardMaterial({ color: '#f59e0b', transparent: true, opacity: 0.85 });
+    const ob = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.07, 0.09), [orange, orange, orange, orange, orange, orange]); ob.position.set(SX - 0.04, T + 0.25, SZ + 0.08); scene.add(ob);
+    const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.035), new THREE.MeshStandardMaterial({ map: lab })); lb.position.set(SX - 0.04, T + 0.25, SZ + 0.034); lb.rotation.y = Math.PI; scene.add(lb);
+    ['#fbcfe8', '#fde68a', '#bfdbfe', '#f9a8d4', '#a7f3d0', '#ddd6fe', '#fecaca'].forEach((c, k) => {
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.004), mat(c)); bm.position.set(SX - 0.11 + k * 0.022, T + 0.3, SZ + 0.08 + ((k % 3) - 1) * 0.02); bm.rotation.z = (k - 3) * 0.08; scene.add(bm);
+    });
+  }
+  addCollider(SX, SZ, 0.62, 0.4);
+  // 흰 접이식 병풍 (금색 그림 액자 2장)
+  const SCX = SX + 0.75, SCZ = FZ - 0.05;
+  [[-0.32, 0.35], [0.0, -0.35], [0.32, 0.35]].forEach(([dx, rot], k) => {
+    const pn = new THREE.Group(); pn.position.set(SCX + dx, 0, SCZ + (k === 1 ? 0.1 : 0)); pn.rotation.y = rot; scene.add(pn);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.72, 0.03), mat('#f7f7f4')); b.position.y = 0.9; b.castShadow = true; pn.add(b);
+    if (k === 0) for (const [py, ph] of [[1.25, 0.26], [0.92, 0.2]]) {
+      const art = canvasTex(64, 80, (ctx, w, h) => { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = '#d9b44a'; ctx.lineWidth = 2; ctx.beginPath(); for (let n = 0; n < 9; n++) { ctx.moveTo(w / 2, h * 0.8); ctx.lineTo(8 + n * 6, 10 + (n % 3) * 8); } ctx.stroke(); });
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(0.22, ph), new THREE.MeshStandardMaterial({ map: art })); a.position.set(0, py, -0.017); a.rotation.y = Math.PI; pn.add(a);
+    }
+  });
+  addCollider(SCX, SCZ, 1.0, 0.4);
+  // 검은 책 진열대 2개 (하나는 잡지·책이 꽂혀 있고, 하나는 비어 있음)
+  const rack = (rx, filled) => {
+    const g = new THREE.Group(); g.position.set(rx, 0, FZ - 0.05); g.rotation.y = Math.PI; scene.add(g); // 앞면이 방문자(-z) 쪽
+    const blk = mat('#1b1b1b');
+    for (const dx of [-0.3, 0.3]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.55, 0.03), blk); leg.position.set(dx, 0.8, 0.12); leg.rotation.x = -0.12; g.add(leg); }
+    for (let k = 0; k < 3; k++) {
+      const y = 0.45 + k * 0.42, sh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.36, 0.02), blk); sh.position.set(0, y + 0.12, 0.1 - k * 0.05); sh.rotation.x = -0.12; g.add(sh);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.06), blk); lip.position.set(0, y - 0.06, 0.13 - k * 0.05); g.add(lip);
+      if (filled) for (const dx of [-0.15, 0.15]) {
+        const c = ['#3f6f9e', '#8aa1b8', '#c9a46a', '#476b8a', '#5c7d5a', '#b05050'][(k * 2 + (dx > 0 ? 1 : 0)) % 6];
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.34, 0.015), mat(c)); bk.position.set(dx, y + 0.13, 0.125 - k * 0.05); bk.rotation.x = -0.12; g.add(bk);
+      }
+    }
+    for (const dx of [-0.3, 0.3]) for (const dz of [-0.1, 0.25]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 8), blk); wh.rotation.z = Math.PI / 2; wh.position.set(dx, 0.025, dz); g.add(wh); }
+    addCollider(rx, FZ - 0.05, 0.7, 0.5);
+  };
+  rack(PX0 - PW / 2 - 0.45, true); rack(PX0 - PW / 2 - 1.2, false);
+  // 뒤쪽 유리벽: 한국십진분류표 포스터 + 대출일·반납일 안내판(오늘 / 14일 뒤)
+  const kdc = canvasTex(256, 320, (ctx, w, h) => {
+    ctx.fillStyle = '#fbfaf6'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#3a2e2a'; ctx.fillRect(0, 0, w, 44);
+    ctx.fillStyle = '#fff'; ctx.font = `bold 26px ${FONT_HEAD}`; ctx.textAlign = 'center'; ctx.fillText('한국십진분류표', w / 2, 31);
+    const names = ['총류', '철학', '종교', '사회과학', '자연과학', '기술과학', '예술', '언어', '문학', '역사'];
+    ctx.textAlign = 'left'; ctx.font = `20px ${FONT_BODY}`;
+    names.forEach((n, k) => { const cx = k % 2 ? 136 : 12, cy = 76 + Math.floor(k / 2) * 52; ctx.fillStyle = '#b5532f'; ctx.fillText(`${k}00`, cx, cy); ctx.fillStyle = '#333'; ctx.fillText(n, cx, cy + 22); ctx.fillStyle = '#bbb'; ctx.fillRect(cx + 60, cy - 12, 50, 3); ctx.fillRect(cx + 60, cy, 40, 3); });
+  });
+  const kp = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.78), new THREE.MeshStandardMaterial({ map: kdc })); kp.position.set(PX0 + 0.1, 1.75, ROOM.maxZ - 0.06); kp.rotation.y = Math.PI; scene.add(kp);
+  const d1 = new Date(), d2 = new Date(Date.now() + 14 * 864e5), md = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+  const dateTex = canvasTex(200, 260, (ctx, w, h) => {
+    ctx.fillStyle = '#e9c9a0'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#7c5a3a'; ctx.font = `bold 20px ${FONT_BODY}`; ctx.textAlign = 'center';
+    [['대출일', md(d1), 120], ['반납일', md(d2), 220]].forEach(([t, v, y]) => { ctx.fillStyle = '#7c5a3a'; ctx.fillText(t, w / 2, y - 62); ctx.fillStyle = '#222'; ctx.fillRect(22, y - 52, w - 44, 60); ctx.fillStyle = '#f7f3ea'; ctx.font = `bold 44px monospace`; ctx.fillText(v, w / 2, y - 6); ctx.font = `bold 20px ${FONT_BODY}`; });
+  });
+  const dp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.52), new THREE.MeshStandardMaterial({ map: dateTex })); dp.position.set(PX0 - PW / 2 - 0.8, 1.7, ROOM.maxZ - 0.06); dp.rotation.y = Math.PI; scene.add(dp);
+  addCollider(DESKR.x, (DESKR.z + 0.2 + ROOM.maxZ) / 2, DESKR.w + 0.6, ROOM.maxZ - DESKR.z - 0.2); // 데스크 뒤(선생님 자리) 막기
+}
 { const r = rectBox(689, 1295, 753, 1395); lockerUnit(ROOM.maxX - 0.22, r.z - 0.2, 1.8, -Math.PI / 2, { cols: 2, rows: 1, h: 1.2, d: 0.45, label: '사물함' }); }
 
 // 북카트(원목 + 금속 프레임)
