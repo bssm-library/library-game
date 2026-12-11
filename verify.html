@@ -24,7 +24,8 @@
     </div>
   </section>
   <script type="module">
-    const DATA = await fetch('game.json').then((r) => r.json());
+    const decodeData = (json) => { if (!json || !json.enc) return json; const k = new TextEncoder().encode('BSSM-글가람-library-2026'), bin = atob(json.enc), b = new Uint8Array(bin.length); for (let i = 0; i < b.length; i++) b[i] = bin.charCodeAt(i) ^ k[i % k.length] ^ ((i * 31 + 7) & 255); return JSON.parse(new TextDecoder().decode(b)); };
+    const DATA = decodeData(await fetch('game.json').then((r) => r.json()));
     const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const fnv1a = (str) => { let h = 0x811c9dc5; for (const ch of str) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193); } return h >>> 0; };
     // 코드 형식: 접두어-월일-점수-분분초초-확인문자6 (예: BSSM-1116-95-0312-QJLFWP)

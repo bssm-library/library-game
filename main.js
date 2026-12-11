@@ -7,11 +7,18 @@ const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in wi
 if (IS_TOUCH) document.body.classList.add('touch');
 
 // ───────────────────────── 데이터 불러오기 ─────────────────────────
+// game.json 은 정답이 바로 보이지 않게 변환(enc)되어 있어요. 원본은 관리자용 game.source.json + encode.html 로 관리합니다.
+function decodeData(json) {
+  if (!json || !json.enc) return json; // 변환 안 된 일반 JSON도 그대로 읽을 수 있어요
+  const k = new TextEncoder().encode('BSSM-글가람-library-2026'), bin = atob(json.enc), b = new Uint8Array(bin.length);
+  for (let i = 0; i < b.length; i++) b[i] = bin.charCodeAt(i) ^ k[i % k.length] ^ ((i * 31 + 7) & 255);
+  return JSON.parse(new TextDecoder().decode(b));
+}
 let DATA;
 try {
   const res = await fetch('game.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error(res.status);
-  DATA = await res.json();
+  DATA = decodeData(await res.json());
 } catch (e) {
   $('startBtn').textContent = '불러오기 실패';
   const err = $('loadError');
