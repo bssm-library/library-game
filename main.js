@@ -854,6 +854,8 @@ const DESK = { x: DESKR.x, z: DESKR.z };
   });
   const dp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.52), new THREE.MeshStandardMaterial({ map: dateTex })); dp.position.set(PX0 - PW / 2 - 0.8, 1.7, ROOM.maxZ - 0.06); dp.rotation.y = Math.PI; scene.add(dp);
   addCollider(DESKR.x, (DESKR.z + 0.2 + ROOM.maxZ) / 2, DESKR.w + 0.6, ROOM.maxZ - DESKR.z - 0.2); // 데스크 뒤(선생님 자리) 막기
+  // 입구 쪽에서 선생님 자리가 들여다보이지 않게: 진열대 옆에서 앞 유리벽까지 벽
+  { const wx = PX0 - PW / 2 - 1.62, z0 = FZ + 0.4, z1 = FZ + 2.2; /* 선생님 자리 옆만 가리는 짧은 벽 */ box(0.15, ROOM.h, z1 - z0, wx, ROOM.h / 2, (z0 + z1) / 2, WALL, { collide: true }); }
 }
 { const r = rectBox(689, 1295, 753, 1395); lockerUnit(ROOM.maxX - 0.22, r.z - 0.2, 1.8, -Math.PI / 2, { cols: 2, rows: 1, h: 1.2, d: 0.45, label: '사물함' }); }
 
